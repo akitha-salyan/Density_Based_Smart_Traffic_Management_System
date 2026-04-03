@@ -79,6 +79,5 @@ This project was developed as part of my learning in IoT and embedded systems.
 
 👤 Author
 
-Akitha 
-
-MCA STUDENT
+**Akitha**  
+_MCA Student_
