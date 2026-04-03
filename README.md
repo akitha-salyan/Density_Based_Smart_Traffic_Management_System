@@ -77,6 +77,7 @@ This project was developed as part of my learning in IoT and embedded systems.
 
 ---
 
-## 🔗 Connect
+👤 Author
 
-Feel free to connect and share feedback!
+Akitha 
+MCA STUDENT
