@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Authority Control Center</title>
+    <style>
+        :root { --bg: #0f172a; --card: #1e293b; --green: #10b981; --yellow: #f59e0b; --red: #ef4444; --blue: #3b82f6; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); color: white; text-align: center; margin: 0; }
+        .nav { background: #1e293b; padding: 20px; border-bottom: 2px solid #334155; }
+        
+        /* Lane Grid */
+        .container { display: flex; justify-content: center; gap: 20px; padding: 40px; flex-wrap: wrap; }
+        .lane-card { background: var(--card); border: 2px solid #334155; border-radius: 15px; padding: 20px; width: 200px; transition: 0.3s; }
+        .active-GREEN { border-color: var(--green); box-shadow: 0 0 20px var(--green); }
+        .active-YELLOW { border-color: var(--yellow); box-shadow: 0 0 20px var(--yellow); }
+        .status { font-size: 1.8em; font-weight: bold; margin: 10px 0; }
+        
+        /* Buttons & Alerts */
+        .btn { background: #334155; color: white; border: none; padding: 10px; border-radius: 5px; cursor: pointer; width: 100%; font-weight: bold; margin-top: 10px; }
+        .btn:hover { background: #475569; }
+        .congested { background: rgba(239, 68, 68, 0.2); border-color: var(--red); }
+        .alert-text { color: var(--red); font-weight: bold; height: 25px; visibility: hidden; }
+        .visible { visibility: visible; animation: blink 1s infinite; }
+        @keyframes blink { 50% { opacity: 0; } }
+        
+        /* Toasts */
+        #toast-container { position: fixed; top: 20px; right: 20px; z-index: 1000; }
+        .toast { background: var(--red); color: white; padding: 15px 25px; border-radius: 8px; margin-bottom: 10px; font-weight: bold; box-shadow: 0 4px 15px rgba(0,0,0,0.4); animation: slideIn 0.3s ease; }
+        @keyframes slideIn { from { transform: translateX(100%); } to { transform: translateX(0); } }
+
+        /* --- NEW: LOG CONTAINER STYLING --- */
+        .log-container { width: 80%; max-width: 900px; margin: 0 auto 40px auto; background: rgba(15, 23, 42, 0.8); border: 1px solid #334155; border-radius: 10px; padding: 15px; text-align: left; }
+        .log-header { font-size: 0.9em; font-weight: bold; color: #64748b; margin-bottom: 10px; border-bottom: 1px solid #334155; padding-bottom: 5px; }
+        #event-log { height: 180px; overflow-y: auto; font-family: 'Consolas', 'Courier New', monospace; font-size: 0.85em; color: #94a3b8; }
+        .log-entry { padding: 4px 0; border-bottom: 1px solid #1e293b; display: flex; }
+        .log-time { color: var(--blue); margin-right: 12px; min-width: 75px; }
+        .log-msg-alert { color: var(--red); }
+        .log-msg-info { color: var(--green); }
+        .log-msg-cmd { color: var(--yellow); }
+    </style>
+</head>
+<body>
+    <div id="toast-container"></div>
+    
+    <div class="nav">
+        <h1>🚥 SMART TRAFFIC COMMAND</h1>
+        <p id="system-status">System Connected</p>
+    </div>
+
+    <div class="container">
+        <div id="lane1" class="lane-card"><h2>LANE 1</h2><div class="alert-text">CONGESTED</div><div class="status">RED</div><button class="btn" onclick="force(1)">FORCE GREEN</button></div>
+        <div id="lane2" class="lane-card"><h2>LANE 2</h2><div class="alert-text">CONGESTION</div><div class="status">RED</div><button class="btn" onclick="force(2)">FORCE GREEN</button></div>
+        <div id="lane3" class="lane-card"><h2>LANE 3</h2><div class="alert-text">CONGESTED</div><div class="status">RED</div><button class="btn" onclick="force(3)">FORCE GREEN</button></div>
+        <div id="lane4" class="lane-card"><h2>LANE 4</h2><div class="alert-text">CONGESTED</div><div class="status">RED</div><button class="btn" onclick="force(4)">FORCE GREEN</button></div>
+    </div>
+
+    <div class="log-container">
+        <div class="log-header">📋 SYSTEM EVENT LOG (LIVE)</div>
+        <div id="event-log">
+            <div class="log-entry"><span class="log-time">[INIT]</span> System ready... monitoring sensor data.</div>
+        </div>
+    </div>
+
+    <script>
+        if (Notification.permission !== "granted") { Notification.requestPermission(); }
+        let lastAlertState = [false, false, false, false];
+
+        // --- NEW: LOGGING FUNCTION ---
+        function addLog(message, type = 'info') {
+            const log = document.getElementById('event-log');
+            const now = new Date();
+            const timeStr = now.toLocaleTimeString([], { hour12: false });
+            
+            const entry = document.createElement('div');
+            entry.className = 'log-entry';
+            entry.innerHTML = `<span class="log-time">[${timeStr}]</span> <span class="log-msg-${type}">${message}</span>`;
+            
+            log.prepend(entry); // Newest on top
+            if (log.childNodes.length > 50) log.lastChild.remove(); 
+        }
+
+        // Updated Force Function with Logging
+        function force(lane) { 
+            addLog(`COMMAND: Manual Override requested for LANE ${lane}`, 'cmd');
+            fetch('/override', { 
+                method: 'POST', 
+                headers: {'Content-Type': 'application/json'}, 
+                body: JSON.stringify({lane: lane}) 
+            }); 
+        }
+
+        function sendAlert(i) {
+            // Log the event
+            addLog(`CRITICAL: Lane ${i+1} congestion confirmed (Timer Validated)`, 'alert');
+
+            // Browser Notification
+            if (Notification.permission === "granted") {
+                new Notification("TRAFFIC ALERT", { body: `Lane ${i+1} Congestion Detected!` });
+            }
+            // On-screen Toast
+            const toast = document.createElement('div');
+            toast.className = 'toast';
+            toast.innerText = `⚠️ CRITICAL: Lane ${i+1} is blocked!`;
+            document.getElementById('toast-container').appendChild(toast);
+            setTimeout(() => toast.remove(), 4000);
+        }
+
+        setInterval(() => {
+            fetch('/data').then(r => r.json()).then(data => {
+                document.getElementById('system-status').innerText = `Active: Lane ${data.lane} | State: ${data.state}`;
+                
+                for(let i=1; i<=4; i++) {
+                    const card = document.getElementById(`lane${i}`);
+                    const isCongested = (data.densities[i-1] == "1");
+
+                    // Trigger alert logic
+                    if(isCongested && !lastAlertState[i-1]) { sendAlert(i-1); }
+                    lastAlertState[i-1] = isCongested;
+
+                    // UI Updates
+                    card.classList.toggle('congested', isCongested);
+                    card.querySelector('.alert-text').classList.toggle('visible', isCongested);
+                    card.classList.remove('active-GREEN', 'active-YELLOW');
+
+                    if(data.lane == i) {
+                        card.classList.add(`active-${data.state}`);
+                        card.querySelector('.status').innerText = data.state;
+                        card.querySelector('.status').style.color = (data.state == "GREEN" ? "#10b981" : "#f59e0b");
+                    } else {
+                        card.querySelector('.status').innerText = "RED";
+                        card.querySelector('.status').style.color = "#ef4444";
+                    }
+                }
+            });
+        }, 500);
+    </script>
+</body>
+</html>
